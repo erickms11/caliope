@@ -271,7 +271,18 @@ class CaliopeServerHandler(http.server.SimpleHTTPRequestHandler):
 
     def send_head(self):
         """Sobrescreve send_head para suportar streaming de vídeo/áudio e HTTP Range (206 Partial Content)."""
+        parsed_req = urlparse(self.path)
+        req_parts = [p for p in unquote(parsed_req.path).split('/') if p]
+        if any(p.startswith('.') for p in req_parts):
+            self.send_error(403, "Forbidden")
+            return None
+
         path = self.translate_path(self.path)
+        lower_path = path.lower()
+        if lower_path.endswith(('.py', '.sh', '.bat', '.log', '.env', '.pyc')):
+            self.send_error(403, "Forbidden")
+            return None
+
         if os.path.isdir(path):
             for index in ("index.html", "index.htm"):
                 index_path = os.path.join(path, index)
