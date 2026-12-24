@@ -133,8 +133,9 @@ def process_youtube_song(youtube_url, progress_callback=None, ephemeral=False):
 
     cmd_info = yt_cmd + [
         "--dump-json",
+        "--skip-download",
+        "--no-check-formats",
         "--no-playlist",
-        "--extractor-args", "youtube:player_client=android,web",
         youtube_url
     ]
     info_res = run_cmd(cmd_info)
@@ -162,7 +163,6 @@ def process_youtube_song(youtube_url, progress_callback=None, ephemeral=False):
 
     report("downloading", 45, f"Preparando palco e letra de: {title}...")
     cmd_dl = yt_cmd + [
-        "--extractor-args", "youtube:player_client=android,web",
         "-f", fmt,
         "--merge-output-format", "mp4",
         "-o", str(video_file),
