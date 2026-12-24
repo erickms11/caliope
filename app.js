@@ -763,8 +763,105 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let remotePeer = null;
   let remoteConnection = null;
-  let isStaticHosting = window.location.hostname.includes('github.io') || window.location.protocol === 'file:';
+
+  // Configuração da API Remota (Mi Box / Servidor Python)
+  const urlQueryParams = new URLSearchParams(window.location.search);
+  const queryApiParam = urlQueryParams.get('api');
+  if (queryApiParam && /^https?:\/\/.+/i.test(queryApiParam.trim())) {
+    try {
+      localStorage.setItem('caliope_api_url', queryApiParam.trim().replace(/\/+$/, ''));
+    } catch (_) {}
+  }
+  const savedApiUrl = (() => {
+    try { return localStorage.getItem('caliope_api_url') || ''; } catch (_) { return ''; }
+  })();
+
+  let isLocalOrigin = !window.location.hostname.includes('github.io') && window.location.protocol !== 'file:';
+  const DEFAULT_REMOTE_API = 'https://vertex-medal-translations-transmit.trycloudflare.com';
+  let apiBaseUrl = isLocalOrigin ? '' : (savedApiUrl || window.CALIOPE_REMOTE_API || DEFAULT_REMOTE_API).replace(/\/+$/, '');
+  let isStaticHosting = !isLocalOrigin && !apiBaseUrl;
   let currentRoomId = 'cali-' + Math.floor(1000 + Math.random() * 9000);
+
+  function apiUrl(path) {
+    return `${apiBaseUrl}${path}`;
+  }
+
+  async function cacheEphemeralSongLocally(song) {
+    if (!song || !song.videoUrl) return song;
+    const remoteVideoUrl = /^https?:\/\//i.test(song.videoUrl) ? song.videoUrl : apiUrl(`/${song.videoUrl.replace(/^\/+/, '')}`);
+    try {
+      const resp = await fetch(remoteVideoUrl);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const cacheKey = `/caliope-local-songs/${encodeURIComponent(song.id)}/video.mp4`;
+
+      if ('caches' in window) {
+        const cache = await caches.open('caliope-user-songs');
+        await cache.put(cacheKey, new Response(blob, { headers: { 'Content-Type': 'video/mp4' } }));
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      const localSong = {
+        ...song,
+        videoUrl: blobUrl,
+        audioUrl: blobUrl,
+        localCacheKey: cacheKey,
+        isLocalUserSong: true
+      };
+
+      // Salva metadados no aparelho do usuário (máx 15 últimas músicas para não pesar)
+      try {
+        const existing = JSON.parse(localStorage.getItem('caliope_user_songs') || '[]');
+        const filtered = existing.filter(s => s.id !== localSong.id);
+        filtered.unshift({ ...localSong, videoUrl: cacheKey, audioUrl: cacheKey });
+        localStorage.setItem('caliope_user_songs', JSON.stringify(filtered.slice(0, 15)));
+      } catch (_) {}
+
+      // Avisa o Mi Box que o aparelho já recebeu o vídeo -> pode apagar do servidor!
+      if (song.ephemeral || apiBaseUrl) {
+        fetch(apiUrl(`/api/songs/${encodeURIComponent(song.id)}/ack-downloaded`), { method: 'POST' }).catch(() => {});
+      }
+
+      return localSong;
+    } catch (err) {
+      console.warn('Não foi possível salvar vídeo no cache local, usando streaming direto:', err);
+      return {
+        ...song,
+        videoUrl: remoteVideoUrl,
+        audioUrl: remoteVideoUrl
+      };
+    }
+  }
+
+  async function restoreUserCachedSongs() {
+    if (!('caches' in window)) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem('caliope_user_songs') || '[]');
+      if (!saved.length) return;
+      const cache = await caches.open('caliope-user-songs');
+      let added = false;
+
+      for (const s of saved) {
+        if (!s.localCacheKey) continue;
+        const match = await cache.match(s.localCacheKey);
+        if (match) {
+          const blob = await match.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const hydrated = { ...s, videoUrl: blobUrl, audioUrl: blobUrl };
+          const idx = window.SONGS_CATALOG.findIndex(item => item.id === hydrated.id);
+          if (idx === -1) {
+            window.SONGS_CATALOG.unshift(hydrated);
+            added = true;
+          }
+        }
+      }
+      if (added) {
+        renderLobbySongs(lobbySearch ? lobbySearch.value : '');
+      }
+    } catch (e) {
+      console.warn('Aviso restaurando músicas locais do aparelho:', e);
+    }
+  }
 
   // 3. Formatação Auxiliar
   function formatTime(seconds) {
@@ -1308,7 +1405,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
-          await fetch('/api/rankings', {
+          await fetch(apiUrl('/api/rankings'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(rankingEntry)
@@ -1592,13 +1689,16 @@ document.addEventListener('DOMContentLoaded', () => {
     stepDl.classList.add('active');
 
     try {
-      const res = await fetch('/api/import-youtube', {
+      const res = await fetch(apiUrl('/api/import-youtube'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url })
       });
 
-      if (!res.ok) throw new Error(`Erro no servidor (${res.status})`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Erro no servidor (${res.status})`);
+      }
       const { job_id } = await res.json();
       pollJobStatus(job_id);
     } catch (err) {
@@ -1616,7 +1716,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function pollJobStatus(jobId) {
     const timer = setInterval(async () => {
       try {
-        const res = await fetch(`/api/jobs/${jobId}`);
+        const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
         if (!res.ok) return;
 
         const job = await res.json();
@@ -1638,26 +1738,30 @@ document.addEventListener('DOMContentLoaded', () => {
           clearInterval(timer);
           stepLyr.className = 'step-pill done';
           importBarFill.style.width = '100%';
-          importStatusText.textContent = '🎉 Sucesso! Preparando música...';
+          importStatusText.textContent = job.song && job.song.ephemeral
+            ? '📲 Salvando vídeo no seu aparelho...'
+            : '🎉 Sucesso! Preparando música...';
 
-          setTimeout(() => {
-            const newSong = job.song;
-            if (newSong) {
-              const idx = window.SONGS_CATALOG.findIndex(s => s.id === newSong.id);
-              if (idx !== -1) window.SONGS_CATALOG[idx] = newSong;
-              else window.SONGS_CATALOG.unshift(newSong);
+          const rawSong = job.song;
+          if (rawSong) {
+            const finalSong = (rawSong.ephemeral || apiBaseUrl)
+              ? await cacheEphemeralSongLocally(rawSong)
+              : rawSong;
 
-              renderLobbySongs();
-              importModal.classList.remove('active');
-              btnStartImport.disabled = false;
-              btnStartImport.textContent = 'Iniciar Processamento';
-              ytUrlInput.value = '';
-              importProgressWrap.style.display = 'none';
+            const idx = window.SONGS_CATALOG.findIndex(s => s.id === finalSong.id);
+            if (idx !== -1) window.SONGS_CATALOG[idx] = finalSong;
+            else window.SONGS_CATALOG.unshift(finalSong);
 
-              // Abre o seletor de dificuldade para começar!
-              openDifficultyModal(newSong);
-            }
-          }, 1200);
+            renderLobbySongs();
+            importModal.classList.remove('active');
+            btnStartImport.disabled = false;
+            btnStartImport.textContent = 'Iniciar Processamento';
+            ytUrlInput.value = '';
+            importProgressWrap.style.display = 'none';
+
+            // Abre o seletor de dificuldade para começar!
+            openDifficultyModal(finalSong);
+          }
         } else if (job.status === 'error') {
           clearInterval(timer);
           importStatusText.textContent = `❌ Erro: ${job.error || 'Falha no processamento'}`;
@@ -1736,15 +1840,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 11. Carregar Músicas Salvas do Servidor
   async function loadImportedSongs() {
-    if (isStaticHosting) {
+    restoreUserCachedSongs();
+
+    if (!isLocalOrigin && !apiBaseUrl) {
       updateServerModeUI(false);
       return;
     }
 
     try {
-      const res = await fetch(`/api/songs?_t=${Date.now()}`);
+      const healthRes = await fetch(apiUrl('/api/health'));
+      if (!healthRes.ok) {
+        updateServerModeUI(false);
+        return;
+      }
+      isStaticHosting = false;
+      updateServerModeUI(true);
+
+      const res = await fetch(apiUrl(`/api/songs?_t=${Date.now()}`));
       if (res.ok) {
-        updateServerModeUI(true);
         const importedSongs = await res.json();
         let catalogChanged = false;
 
@@ -1760,11 +1873,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (catalogChanged) {
           renderLobbySongs(lobbySearch ? lobbySearch.value : '');
         }
-      } else {
-        updateServerModeUI(false);
       }
     } catch (e) {
-      console.warn("Aviso carregando músicas importadas:", e);
+      console.warn("Aviso conectando ao servidor Python:", e);
       updateServerModeUI(false);
     }
   }
@@ -1813,7 +1924,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 13. Sistema de Ranking Geral & Leaderboard
   async function loadAndRenderRankings() {
     try {
-      let res = await fetch(`/api/rankings?_t=${Date.now()}`);
+      let res = await fetch(apiUrl(`/api/rankings?_t=${Date.now()}`));
       if (!res.ok) {
         res = await fetch(`rankings.json?_t=${Date.now()}`);
       }

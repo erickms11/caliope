@@ -2,6 +2,8 @@ import os
 import sys
 import json
 import re
+import time
+import shutil
 import subprocess
 import urllib.request
 from pathlib import Path
@@ -9,7 +11,24 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 SONGS_DIR = BASE_DIR / "songs"
 SONGS_DIR.mkdir(exist_ok=True)
-YT_DLP_BIN = BASE_DIR / "bin" / "yt-dlp"
+TEMP_SONGS_DIR = SONGS_DIR / "temp"
+TEMP_SONGS_DIR.mkdir(exist_ok=True)
+
+YOUTUBE_URL_RE = re.compile(
+    r'^https?://(?:www\.|m\.|music\.)?(?:youtube\.com/(?:watch\?[^\s]*v=|shorts/|live/)|youtu\.be/)[a-zA-Z0-9_-]{11}(?:[&?][^\s]*)?$'
+)
+
+
+def get_yt_dlp_cmd():
+    """Retorna o comando base do yt-dlp compatível com PC (bin/yt-dlp) e Termux/ARM (pip/system)."""
+    sys_bin = shutil.which("yt-dlp")
+    if sys_bin:
+        return [sys_bin]
+    local_bin = BASE_DIR / "bin" / "yt-dlp"
+    # Verifica se não é Termux/ARM incompatível com o binário x86_64 local
+    if local_bin.exists() and not os.environ.get("TERMUX_VERSION"):
+        return [str(local_bin)]
+    return [sys.executable, "-m", "yt_dlp"]
 
 def run_cmd(cmd, check=True):
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -95,21 +114,24 @@ def clean_karaoke_title(raw_title, raw_artist=""):
 
     return title, artist
 
-def process_youtube_song(youtube_url, progress_callback=None):
+def process_youtube_song(youtube_url, progress_callback=None, ephemeral=False):
     """
     Pipeline Videokê YouTube:
     Baixa o vídeo de karaokê (com áudio instrumental de estúdio e letra original no vídeo),
     otimizado para execução instantânea no navegador e pontuação em tempo real pelo microfone.
     """
+    if not YOUTUBE_URL_RE.match(youtube_url or ""):
+        raise ValueError("URL inválida. Envie um link válido de vídeo do YouTube.")
+
     def report(step, pct, msg):
         print(f"[{pct}%] {msg}")
         if progress_callback:
             progress_callback(step, pct, msg)
 
+    yt_cmd = get_yt_dlp_cmd()
     report("downloading", 15, "Obtendo dados do vídeo de Karaokê...")
 
-    cmd_info = [
-        str(YT_DLP_BIN),
+    cmd_info = yt_cmd + [
         "--dump-json",
         "--no-playlist",
         "--extractor-args", "youtube:player_client=android,web",
@@ -122,20 +144,26 @@ def process_youtube_song(youtube_url, progress_callback=None):
     raw_title = info.get("title", "Karaokê")
     raw_artist = info.get("artist") or info.get("uploader") or info.get("channel", "")
     duration = info.get("duration", 180)
+    if duration and duration > 900:
+        raise ValueError("Vídeo muito longo (máximo 15 minutos).")
     thumbnail = info.get("thumbnail")
 
     title, artist = clean_karaoke_title(raw_title, raw_artist)
     safe_folder = re.sub(r'[^a-zA-Z0-9_\-]', '_', f"{artist}_{title}")[:45] + f"_{video_id[:6]}"
-    song_dir = SONGS_DIR / safe_folder
+    target_root = TEMP_SONGS_DIR if ephemeral else SONGS_DIR
+    rel_prefix = f"songs/temp/{safe_folder}" if ephemeral else f"songs/{safe_folder}"
+    song_dir = target_root / safe_folder
     song_dir.mkdir(parents=True, exist_ok=True)
 
     video_file = song_dir / "video.mp4"
 
+    max_h = "480" if os.environ.get("CALIOPE_LOW_MEM") == "1" else "720"
+    fmt = f"bestvideo[height<={max_h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best[height<=480]/18/best"
+
     report("downloading", 45, f"Baixando vídeo leve com letra de: {title}...")
-    cmd_dl = [
-        str(YT_DLP_BIN),
+    cmd_dl = yt_cmd + [
         "--extractor-args", "youtube:player_client=android,web",
-        "-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best[height<=480]/18/best",
+        "-f", fmt,
         "--merge-output-format", "mp4",
         "-o", str(video_file),
         "--no-playlist",
@@ -144,7 +172,7 @@ def process_youtube_song(youtube_url, progress_callback=None):
     run_cmd(cmd_dl)
 
     # Salvar thumbnail local em WebP otimizado (rápido e leve)
-    local_thumb_rel = f"songs/{safe_folder}/thumbnail.webp"
+    local_thumb_rel = f"{rel_prefix}/thumbnail.webp"
     thumb_saved = False
     temp_thumb = song_dir / "temp_thumb.tmp"
 
@@ -202,9 +230,11 @@ def process_youtube_song(youtube_url, progress_callback=None):
         "bpm": 120,
         "duration": round(duration, 1),
         "thumbnail": final_thumb,
-        "videoUrl": f"songs/{safe_folder}/video.mp4",
-        "audioUrl": f"songs/{safe_folder}/video.mp4",
+        "videoUrl": f"{rel_prefix}/video.mp4",
+        "audioUrl": f"{rel_prefix}/video.mp4",
         "hasVideoLyrics": True,
+        "ephemeral": ephemeral,
+        "createdAt": round(time.time(), 1),
         "notes": []
     }
 
