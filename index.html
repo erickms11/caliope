@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Caliope • O Jogo de Videokê Oficial</title>
-  <link rel="stylesheet" href="style.css?v=62">
-  <link rel="preload" href="songs.js?v=62" as="script">
+  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="preload" href="songs.js?v=63" as="script">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -82,6 +82,15 @@
       </div>
 
       <!-- Grade de Cards de Músicas -->
+      <div class="lobby-queue-banner" id="lobby-queue-banner" style="display: none;">
+        <div class="lobby-queue-info">
+          <span class="lobby-queue-badge" id="lobby-queue-count">🎶 1 na fila</span>
+          <span class="lobby-queue-text" id="lobby-queue-next-text">Próxima: ...</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-lobby-play-queue">
+          ▶ Cantar Próxima da Fila
+        </button>
+      </div>
       <div class="songs-grid" id="songs-grid">
         <!-- Renderizado dinamicamente via JS -->
       </div>
@@ -221,6 +230,22 @@
 
           <!-- Canvas de Confetes e Partículas Comemorativas (5k, 10k...) -->
           <canvas id="confetti-canvas" class="confetti-canvas" width="1160" height="540"></canvas>
+
+          <!-- QR Code da Sala + Fila na TV (para convidados pedirem músicas pelo celular) -->
+          <div class="stage-qr-dock" id="stage-qr-dock">
+            <button type="button" class="stage-qr-toggle" id="btn-toggle-stage-qr" title="Ocultar/Mostrar QR Code da Fila">📱</button>
+            <div class="stage-qr-content" id="stage-qr-content">
+              <div class="stage-qr-box" id="stage-qr-code"></div>
+              <div class="stage-qr-meta">
+                <span class="stage-qr-title">📲 Pedir Música</span>
+                <span class="stage-qr-room" id="stage-room-code">SALA ----</span>
+                <span class="stage-queue-pill" id="stage-queue-pill">Fila vazia</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toast ao vivo quando alguém envia música na fila -->
+          <div class="stage-queue-toast" id="stage-queue-toast"></div>
 
           <!-- Banner de Celebração de Marco de Pontuação -->
           <div class="milestone-banner" id="milestone-banner">
@@ -526,6 +551,9 @@
         </div>
 
         <div class="modal-actions">
+          <button id="btn-play-next-queue" class="btn btn-primary btn-large" style="display: none;">
+            ⏭️ Próxima da Fila
+          </button>
           <button id="btn-play-again" class="btn btn-primary btn-large">
             🔄 Cantar Novamente
           </button>
@@ -594,12 +622,12 @@
   </div>
 
   <!-- Módulos Core do Videokê (Carregamento Prioritário Instantâneo) -->
-  <script src="pitch.js?v=62"></script>
-  <script src="calibrator.js?v=62"></script>
-  <script src="songs.js?v=62"></script>
-  <script src="sequencer.js?v=62"></script>
-  <script src="game_engine.js?v=62"></script>
-  <script src="app.js?v=62"></script>
+  <script src="pitch.js?v=63"></script>
+  <script src="calibrator.js?v=63"></script>
+  <script src="songs.js?v=63"></script>
+  <script src="sequencer.js?v=63"></script>
+  <script src="game_engine.js?v=63"></script>
+  <script src="app.js?v=63"></script>
 
   <!-- Bibliotecas WebRTC PeerJS e QRCode (Microfone Remoto - Assíncronas) -->
   <script src="vendor/peerjs.min.js" defer></script>

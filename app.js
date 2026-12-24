@@ -761,8 +761,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const remoteMicLinkInput = document.getElementById('remote-mic-link-input');
   const btnCopyMicLink = document.getElementById('btn-copy-mic-link');
 
+  // Elementos do QR Code e Fila na TV / Lobby
+  const stageQrDock = document.getElementById('stage-qr-dock');
+  const btnToggleStageQr = document.getElementById('btn-toggle-stage-qr');
+  const stageQrCode = document.getElementById('stage-qr-code');
+  const stageRoomCode = document.getElementById('stage-room-code');
+  const stageQueuePill = document.getElementById('stage-queue-pill');
+  const stageQueueToast = document.getElementById('stage-queue-toast');
+  const lobbyQueueBanner = document.getElementById('lobby-queue-banner');
+  const lobbyQueueCount = document.getElementById('lobby-queue-count');
+  const lobbyQueueNextText = document.getElementById('lobby-queue-next-text');
+  const btnLobbyPlayQueue = document.getElementById('btn-lobby-play-queue');
+  const btnPlayNextQueue = document.getElementById('btn-play-next-queue');
+
   let remotePeer = null;
   let remoteConnection = null;
+  const remoteConnections = new Set();
+  let songQueue = [];
+  let stageToastTimer = null;
 
   // Configuração da API Remota (Mi Box / Servidor Python)
   const urlQueryParams = new URLSearchParams(window.location.search);
@@ -1491,6 +1507,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Resultados
+  if (btnPlayNextQueue) {
+    btnPlayNextQueue.addEventListener('click', () => {
+      resultsModal.classList.remove('active');
+      playNextFromQueue();
+    });
+  }
+
   btnPlayAgain.addEventListener('click', () => {
     resultsModal.classList.remove('active');
     if (selectedSong) startSongWithCountdown(selectedSong);
@@ -2092,10 +2115,99 @@ document.addEventListener('DOMContentLoaded', () => {
     btnEmptyGoSing.addEventListener('click', showLobby);
   }
 
-  // 14. Sistema de Microfone no Celular (WebRTC PeerJS Host)
+  // 14. Sistema de Microfone no Celular & Fila Compartilhada (WebRTC PeerJS Host)
+  function showStageToast(msg) {
+    if (!stageQueueToast) return;
+    stageQueueToast.textContent = msg;
+    stageQueueToast.classList.add('show');
+    if (stageToastTimer) clearTimeout(stageToastTimer);
+    stageToastTimer = setTimeout(() => {
+      stageQueueToast.classList.remove('show');
+    }, 3500);
+  }
+
+  function broadcastQueueState() {
+    const payload = {
+      type: 'queue_state',
+      queue: songQueue,
+      currentSong: selectedSong ? { id: selectedSong.id, title: selectedSong.title, artist: selectedSong.artist } : null
+    };
+    remoteConnections.forEach((c) => {
+      if (c && c.open) {
+        try { c.send(payload); } catch (_) {}
+      }
+    });
+  }
+
+  function updateQueueUI() {
+    const count = songQueue.length;
+    const nextItem = songQueue[0];
+
+    if (stageQueuePill) {
+      stageQueuePill.textContent = count > 0
+        ? `⏭️ ${nextItem.title} (${count})`
+        : 'Fila vazia';
+    }
+
+    if (lobbyQueueBanner) {
+      if (count > 0) {
+        lobbyQueueBanner.style.display = 'flex';
+        if (lobbyQueueCount) lobbyQueueCount.textContent = `🎶 ${count} na fila`;
+        if (lobbyQueueNextText) {
+          lobbyQueueNextText.textContent = `Próxima: ${nextItem.artist} — ${nextItem.title} (por ${nextItem.singerName || 'Convidado'})`;
+        }
+      } else {
+        lobbyQueueBanner.style.display = 'none';
+      }
+    }
+
+    if (btnPlayNextQueue) {
+      if (count > 0) {
+        btnPlayNextQueue.style.display = 'inline-flex';
+        btnPlayNextQueue.textContent = `⏭️ Próxima: ${nextItem.title} (${nextItem.singerName || 'Convidado'})`;
+      } else {
+        btnPlayNextQueue.style.display = 'none';
+      }
+    }
+  }
+
+  function playNextFromQueue() {
+    if (songQueue.length === 0) return;
+    const nextItem = songQueue.shift();
+    updateQueueUI();
+    broadcastQueueState();
+
+    const song = (window.SONGS_CATALOG || []).find(s => s.id === nextItem.songId);
+    if (!song) {
+      showStageToast('⚠️ Música da fila não encontrada no catálogo.');
+      return;
+    }
+
+    if (nextItem.singerName) {
+      setSingerFromRemote(nextItem.singerName);
+    }
+    openDifficultyModal(song);
+  }
+
+  if (btnToggleStageQr && stageQrDock) {
+    btnToggleStageQr.addEventListener('click', () => {
+      stageQrDock.classList.toggle('collapsed');
+    });
+  }
+
+  if (btnLobbyPlayQueue) {
+    btnLobbyPlayQueue.addEventListener('click', () => {
+      playNextFromQueue();
+    });
+  }
+
   function updateRemoteMicDisplay(id) {
+    const roomLabel = id.toUpperCase().replace('CALI-', 'SALA ');
     if (roomCodeDisplay) {
-      roomCodeDisplay.textContent = id.toUpperCase().replace('CALI-', 'SALA ');
+      roomCodeDisplay.textContent = roomLabel;
+    }
+    if (stageRoomCode) {
+      stageRoomCode.textContent = roomLabel;
     }
 
     const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -2112,19 +2224,36 @@ document.addEventListener('DOMContentLoaded', () => {
       remoteMicLinkInput.value = micUrl;
     }
 
-    if (remoteMicQrcode && typeof QRCode !== 'undefined') {
-      try {
-        remoteMicQrcode.innerHTML = '';
-        new QRCode(remoteMicQrcode, {
-          text: micUrl,
-          width: 160,
-          height: 160,
-          colorDark: '#080c16',
-          colorLight: '#ffffff',
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      } catch (err) {
-        console.warn("Erro renderizando QRCode:", err);
+    if (typeof QRCode !== 'undefined') {
+      if (remoteMicQrcode) {
+        try {
+          remoteMicQrcode.innerHTML = '';
+          new QRCode(remoteMicQrcode, {
+            text: micUrl,
+            width: 160,
+            height: 160,
+            colorDark: '#080c16',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } catch (err) {
+          console.warn("Erro renderizando QRCode:", err);
+        }
+      }
+      if (stageQrCode) {
+        try {
+          stageQrCode.innerHTML = '';
+          new QRCode(stageQrCode, {
+            text: micUrl,
+            width: 120,
+            height: 120,
+            colorDark: '#080c16',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } catch (err) {
+          console.warn("Erro renderizando QRCode do palco:", err);
+        }
       }
     }
   }
@@ -2132,6 +2261,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function initRemoteMicHost() {
     // Renderiza dados e QR Code imediatamente com a sala atual
     updateRemoteMicDisplay(currentRoomId);
+    updateQueueUI();
 
     if (typeof Peer === 'undefined') {
       console.warn("PeerJS não carregado. Microfone remoto desabilitado.");
@@ -2145,15 +2275,20 @@ document.addEventListener('DOMContentLoaded', () => {
       remotePeer = new Peer(currentRoomId);
 
       remotePeer.on('open', (id) => {
-        console.log("Servidor PeerJS de Microfone Aberto:", id);
+        console.log("Servidor PeerJS de Microfone e Fila Aberto:", id);
         updateRemoteMicDisplay(id);
       });
 
       remotePeer.on('connection', (conn) => {
         console.log("📱 Celular conectado ao Videokê via WebRTC!");
+        remoteConnections.add(conn);
         remoteConnection = conn;
 
         updateRemoteMicUIState(true);
+
+        conn.on('open', () => {
+          broadcastQueueState();
+        });
 
         conn.on('data', (data) => {
           if (!data) return;
@@ -2167,21 +2302,53 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.singerName) {
               setSingerFromRemote(data.singerName);
             }
+            broadcastQueueState();
+          } else if (data.type === 'queue_add') {
+            const song = (window.SONGS_CATALOG || []).find(s => s.id === data.songId);
+            if (song) {
+              const singer = (data.singerName || 'Convidado').trim().slice(0, 24);
+              songQueue.push({
+                queueId: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                songId: song.id,
+                title: song.title,
+                artist: song.artist,
+                singerName: singer
+              });
+              updateQueueUI();
+              broadcastQueueState();
+              showStageToast(`🎶 ${singer} pediu: ${song.title}`);
+            }
+          } else if (data.type === 'queue_remove') {
+            songQueue = songQueue.filter(item => item.queueId !== data.queueId);
+            updateQueueUI();
+            broadcastQueueState();
+          } else if (data.type === 'queue_list_request') {
+            broadcastQueueState();
           }
         });
 
         conn.on('close', () => {
           console.warn("Celular desconectado.");
-          remoteConnection = null;
-          detector.setRemoteAudioData(null);
-          updateRemoteMicUIState(false);
+          remoteConnections.delete(conn);
+          if (remoteConnection === conn) {
+            remoteConnection = remoteConnections.size > 0 ? Array.from(remoteConnections)[0] : null;
+          }
+          if (remoteConnections.size === 0) {
+            detector.setRemoteAudioData(null);
+            updateRemoteMicUIState(false);
+          }
         });
 
         conn.on('error', (e) => {
           console.error("Erro WebRTC remoto:", e);
-          remoteConnection = null;
-          detector.setRemoteAudioData(null);
-          updateRemoteMicUIState(false);
+          remoteConnections.delete(conn);
+          if (remoteConnection === conn) {
+            remoteConnection = remoteConnections.size > 0 ? Array.from(remoteConnections)[0] : null;
+          }
+          if (remoteConnections.size === 0) {
+            detector.setRemoteAudioData(null);
+            updateRemoteMicUIState(false);
+          }
         });
       });
 

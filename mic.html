@@ -442,6 +442,194 @@
       from { opacity: 0; transform: translateY(-8px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Abas Microfone / Pedir Música na Fila */
+    .mic-mode-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 4px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-top: 1px solid var(--border-specular);
+      border-radius: 14px;
+    }
+
+    .mic-tab-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .mic-tab-btn.active {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+    }
+
+    .queue-badge-pill {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .queue-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .queue-panel.active {
+      display: flex;
+    }
+
+    .mic-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .mic-panel.hidden {
+      display: none;
+    }
+
+    .queue-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 1px solid var(--border-specular);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .queue-card h3 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #a5b4fc;
+      margin-bottom: 8px;
+    }
+
+    .mobile-queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .mobile-queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      font-size: 0.82rem;
+    }
+
+    .mobile-queue-item strong {
+      color: #fff;
+      display: block;
+    }
+
+    .mobile-queue-item span {
+      color: var(--text-muted);
+      font-size: 0.74rem;
+    }
+
+    .queue-search-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(10, 15, 29, 0.85);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .queue-search-input:focus {
+      border-color: #6366f1;
+    }
+
+    .mobile-song-results {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .queue-song-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+    }
+
+    .queue-song-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .queue-song-artist {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #a5b4fc;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-song-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-add-queue {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-add-queue.sent {
+      background: rgba(99, 102, 241, 0.8);
+    }
   </style>
 </head>
 <body>
@@ -488,36 +676,63 @@
       </div>
     </section>
 
-    <!-- Botão Principal de Ativação do Microfone -->
-    <section class="mic-button-section">
-      <button class="btn-big-mic" id="btn-toggle-mic">
-        <span class="mic-glyph" id="mic-glyph">🎙️</span>
-        <span class="mic-status-label" id="mic-status-label">Toque p/ Ligar</span>
+    <!-- Abas: Microfone ou Pedir Música na Fila -->
+    <div class="mic-mode-tabs">
+      <button type="button" class="mic-tab-btn active" id="tab-btn-mic">🎙️ Microfone</button>
+      <button type="button" class="mic-tab-btn" id="tab-btn-queue">
+        🎶 Pedir Música <span class="queue-badge-pill" id="mic-queue-badge">0</span>
       </button>
-    </section>
+    </div>
 
-    <!-- Mostradores Vocais em Tempo Real -->
-    <section class="readout-card">
-      
-      <!-- Tom e Nota Musical -->
-      <div class="note-display-box">
-        <div class="note-title">Nota Musical Cantada</div>
-        <div class="note-value" id="note-value">---</div>
-        <div class="note-freq" id="note-freq">Aguardando canto...</div>
+    <!-- Painel 1: Microfone -->
+    <div class="mic-panel" id="panel-mic">
+      <!-- Botão Principal de Ativação do Microfone -->
+      <section class="mic-button-section">
+        <button class="btn-big-mic" id="btn-toggle-mic">
+          <span class="mic-glyph" id="mic-glyph">🎙️</span>
+          <span class="mic-status-label" id="mic-status-label">Toque p/ Ligar</span>
+        </button>
+      </section>
+
+      <!-- Mostradores Vocais em Tempo Real -->
+      <section class="readout-card">
+        
+        <!-- Tom e Nota Musical -->
+        <div class="note-display-box">
+          <div class="note-title">Nota Musical Cantada</div>
+          <div class="note-value" id="note-value">---</div>
+          <div class="note-freq" id="note-freq">Aguardando canto...</div>
+        </div>
+
+        <!-- Barra VU de Volume -->
+        <div class="vu-meter-box">
+          <div class="vu-header">
+            <span>VOLUME DA VOZ</span>
+            <span id="vu-pct">0%</span>
+          </div>
+          <div class="vu-track">
+            <div class="vu-fill" id="vu-fill"></div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- Painel 2: Pedir Música na Fila -->
+    <div class="queue-panel" id="panel-queue">
+      <div class="queue-card">
+        <h3>📋 Na Fila Agora</h3>
+        <div class="mobile-queue-list" id="mobile-queue-list">
+          <div style="color: var(--text-muted); font-size: 0.8rem;">Nenhuma música na fila ainda.</div>
+        </div>
       </div>
 
-      <!-- Barra VU de Volume -->
-      <div class="vu-meter-box">
-        <div class="vu-header">
-          <span>VOLUME DA VOZ</span>
-          <span id="vu-pct">0%</span>
-        </div>
-        <div class="vu-track">
-          <div class="vu-fill" id="vu-fill"></div>
-        </div>
+      <div class="queue-card" style="flex: 1;">
+        <h3>🔍 Enviar Próxima Música</h3>
+        <input type="text" id="mobile-song-search" class="queue-search-input" placeholder="Buscar artista ou música...">
+        <div class="mobile-song-results" id="mobile-song-results"></div>
       </div>
-
-    </section>
+    </div>
 
     <!-- Dicas de Uso -->
     <footer class="footer-tip">
@@ -526,9 +741,10 @@
 
   </div>
 
-  <!-- Bibliotecas WebRTC e Algoritmo de Tom -->
+  <!-- Bibliotecas WebRTC, Catálogo e Algoritmo de Tom -->
   <script src="vendor/peerjs.min.js"></script>
-  <script src="pitch.js?v=62"></script>
+  <script src="songs.js?v=63"></script>
+  <script src="pitch.js?v=63"></script>
 
   <script>
     // Parâmetros da Sala via URL
@@ -638,11 +854,19 @@
           statusDot.className = 'status-dot connected';
           reconnectBar.style.display = 'none';
 
-          // Enviar identificação inicial
+          // Enviar identificação inicial e pedir estado atual da fila
           conn.send({
             type: 'singer_joined',
             singerName: singerInput.value.trim() || 'Cantor(a)'
           });
+          conn.send({ type: 'queue_list_request' });
+        });
+
+        conn.on('data', (data) => {
+          if (!data) return;
+          if (data.type === 'queue_state') {
+            renderMobileQueue(data.queue || []);
+          }
         });
 
         conn.on('close', () => {
@@ -763,6 +987,110 @@
 
     function btnBigMicPulse(isSinging) {
       btnToggleMic.classList.toggle('singing', isSinging);
+    }
+
+    // 4. Abas & Fila de Músicas pelo Celular
+    const tabBtnMic = document.getElementById('tab-btn-mic');
+    const tabBtnQueue = document.getElementById('tab-btn-queue');
+    const panelMic = document.getElementById('panel-mic');
+    const panelQueue = document.getElementById('panel-queue');
+    const micQueueBadge = document.getElementById('mic-queue-badge');
+    const mobileQueueList = document.getElementById('mobile-queue-list');
+    const mobileSongSearch = document.getElementById('mobile-song-search');
+    const mobileSongResults = document.getElementById('mobile-song-results');
+
+    function switchMobileTab(tab) {
+      if (tab === 'queue') {
+        tabBtnMic.classList.remove('active');
+        tabBtnQueue.classList.add('active');
+        panelMic.classList.add('hidden');
+        panelQueue.classList.add('active');
+        renderMobileCatalog(mobileSongSearch ? mobileSongSearch.value : '');
+      } else {
+        tabBtnQueue.classList.remove('active');
+        tabBtnMic.classList.add('active');
+        panelQueue.classList.remove('active');
+        panelMic.classList.remove('hidden');
+      }
+    }
+
+    if (tabBtnMic) tabBtnMic.addEventListener('click', () => switchMobileTab('mic'));
+    if (tabBtnQueue) tabBtnQueue.addEventListener('click', () => switchMobileTab('queue'));
+
+    function renderMobileQueue(queue) {
+      if (micQueueBadge) micQueueBadge.textContent = queue.length;
+      if (!mobileQueueList) return;
+      if (!queue || queue.length === 0) {
+        mobileQueueList.innerHTML = '<div style="color: var(--text-muted); font-size: 0.8rem;">Nenhuma música na fila ainda.</div>';
+        return;
+      }
+      mobileQueueList.innerHTML = '';
+      queue.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'mobile-queue-item';
+        row.innerHTML = `
+          <div>
+            <strong>${idx + 1}. ${item.artist} — ${item.title}</strong>
+            <span>Pedido por: ${item.singerName || 'Convidado'}</span>
+          </div>
+        `;
+        mobileQueueList.appendChild(row);
+      });
+    }
+
+    function renderMobileCatalog(filterText = '') {
+      if (!mobileSongResults || !window.SONGS_CATALOG) return;
+      const q = (filterText || '').toLowerCase().trim();
+      const list = window.SONGS_CATALOG.filter(s => {
+        if (!q) return true;
+        return (s.title && s.title.toLowerCase().includes(q)) ||
+               (s.artist && s.artist.toLowerCase().includes(q));
+      });
+
+      mobileSongResults.innerHTML = '';
+      if (list.length === 0) {
+        mobileSongResults.innerHTML = '<div style="color: var(--text-muted); font-size: 0.82rem; padding: 12px 0;">Nenhuma música encontrada.</div>';
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      list.forEach(song => {
+        const item = document.createElement('div');
+        item.className = 'queue-song-item';
+        item.innerHTML = `
+          <div class="queue-song-info">
+            <div class="queue-song-artist">${song.artist}</div>
+            <div class="queue-song-title">${song.title}</div>
+          </div>
+          <button type="button" class="btn-add-queue">+ Fila</button>
+        `;
+        const btn = item.querySelector('.btn-add-queue');
+        btn.addEventListener('click', () => {
+          if (!conn || !conn.open) {
+            alert('Aguarde conectar à TV para enviar músicas na fila.');
+            return;
+          }
+          conn.send({
+            type: 'queue_add',
+            songId: song.id,
+            singerName: singerInput.value.trim() || 'Convidado'
+          });
+          btn.textContent = 'Na Fila ✓';
+          btn.classList.add('sent');
+          setTimeout(() => {
+            btn.textContent = '+ Fila';
+            btn.classList.remove('sent');
+          }, 1800);
+        });
+        frag.appendChild(item);
+      });
+      mobileSongResults.appendChild(frag);
+    }
+
+    if (mobileSongSearch) {
+      mobileSongSearch.addEventListener('input', (e) => {
+        renderMobileCatalog(e.target.value);
+      });
     }
 
     // Inicializar conexão
