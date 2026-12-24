@@ -786,6 +786,23 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${apiBaseUrl}${path}`;
   }
 
+  async function resolveRemoteApiUrl() {
+    if (isLocalOrigin || queryApiParam) return apiBaseUrl;
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/erickms11/caliope/main/api-url.json?_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.apiUrl && /^https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com$/i.test(data.apiUrl.trim())) {
+          apiBaseUrl = data.apiUrl.trim();
+          try { localStorage.setItem('caliope_api_url', apiBaseUrl); } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return apiBaseUrl;
+  }
+
   async function cacheEphemeralSongLocally(song) {
     if (!song || !song.videoUrl) return song;
     const remoteVideoUrl = /^https?:\/\//i.test(song.videoUrl) ? song.videoUrl : apiUrl(`/${song.videoUrl.replace(/^\/+/, '')}`);
@@ -1841,6 +1858,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 11. Carregar Músicas Salvas do Servidor
   async function loadImportedSongs() {
     restoreUserCachedSongs();
+    await resolveRemoteApiUrl();
 
     if (!isLocalOrigin && !apiBaseUrl) {
       updateServerModeUI(false);
@@ -1923,6 +1941,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 13. Sistema de Ranking Geral & Leaderboard
   async function loadAndRenderRankings() {
+    await resolveRemoteApiUrl();
     try {
       let res = await fetch(apiUrl(`/api/rankings?_t=${Date.now()}`));
       if (!res.ok) {
