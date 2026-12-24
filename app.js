@@ -777,7 +777,7 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
 
   let isLocalOrigin = !window.location.hostname.includes('github.io') && window.location.protocol !== 'file:';
-  const DEFAULT_REMOTE_API = 'https://vertex-medal-translations-transmit.trycloudflare.com';
+  const DEFAULT_REMOTE_API = 'https://textile-went-nurse-karaoke.trycloudflare.com';
   let apiBaseUrl = isLocalOrigin ? '' : (savedApiUrl || window.CALIOPE_REMOTE_API || DEFAULT_REMOTE_API).replace(/\/+$/, '');
   let isStaticHosting = !isLocalOrigin && !apiBaseUrl;
   let currentRoomId = 'cali-' + Math.floor(1000 + Math.random() * 9000);
