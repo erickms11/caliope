@@ -4015,33 +4015,7 @@ input[type="range"] {
     gap: 10px;
   }
   .stage-qr-dock {
-    width: 100%;
-    flex-direction: row;
-    justify-content: flex-end;
-    padding: 8px 12px;
-  }
-  .stage-qr-dock.collapsed {
-    width: auto;
-    align-self: flex-end;
-  }
-  .stage-qr-content {
-    flex-direction: row;
-    text-align: left;
-    justify-content: flex-end;
-    width: auto;
-  }
-  .stage-qr-box {
-    width: 56px;
-    height: 56px;
-    padding: 4px;
-  }
-  .stage-qr-meta {
-    align-items: flex-start;
-    width: auto;
-  }
-  .stage-qr-toggle {
-    position: static;
-    order: 2;
+    display: none !important;
   }
 }
 
