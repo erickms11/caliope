@@ -1783,14 +1783,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (results.length === 0) {
         ytSearchResults.innerHTML = '<div style="text-align:center; padding: 16px; color: var(--text-muted); font-size: 0.86rem;">Nenhum vídeo de karaokê encontrado. Tente outro nome ou cole o link direto.</div>';
         btnStartImport.disabled = false;
-        btnStartImport.textContent = '🔍 Buscar / Baixar';
+        btnStartImport.textContent = '🔍 Buscar / Cantar';
         return;
       }
 
       ytSearchResults.innerHTML = `
         <div class="yt-search-header-bar">
           <span>Ordenado por visualizações (com <strong>karaoke</strong>)</span>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-pick-top-yt">⚡ Pegar o Mais Visto</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-pick-top-yt">⚡ Cantar o Mais Visto</button>
         </div>
       `;
 
@@ -1812,7 +1812,7 @@ document.addEventListener('DOMContentLoaded', () => {
               ${item.viewsText ? `<span>👁️ ${item.viewsText}</span>` : ''}
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm">🎤 Baixar</button>
+          <button type="button" class="btn btn-primary btn-sm">🎤 Cantar</button>
         `;
         row.querySelector('button').addEventListener('click', () => startYouTubeImportUrl(item.url));
         ytSearchResults.appendChild(row);
@@ -1821,7 +1821,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ytSearchResults.innerHTML = `<div style="text-align:center; padding: 14px; color: #fda4af; font-size: 0.85rem;">❌ ${err.message}</div>`;
     } finally {
       btnStartImport.disabled = false;
-      btnStartImport.textContent = '🔍 Buscar / Baixar';
+      btnStartImport.textContent = '🔍 Buscar / Cantar';
     }
   }
 
@@ -1868,7 +1868,7 @@ document.addEventListener('DOMContentLoaded', () => {
           stepLyr.className = 'step-pill done';
           importBarFill.style.width = '100%';
           importStatusText.textContent = job.song && job.song.ephemeral
-            ? '📲 Salvando vídeo no seu aparelho...'
+            ? '🎤 Preparando palco para cantar...'
             : '🎉 Sucesso! Preparando música...';
 
           const rawSong = job.song;

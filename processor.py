@@ -160,7 +160,7 @@ def process_youtube_song(youtube_url, progress_callback=None, ephemeral=False):
     max_h = "480" if os.environ.get("CALIOPE_LOW_MEM") == "1" else "720"
     fmt = f"bestvideo[height<={max_h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best[height<=480]/18/best"
 
-    report("downloading", 45, f"Baixando vídeo leve com letra de: {title}...")
+    report("downloading", 45, f"Preparando palco e letra de: {title}...")
     cmd_dl = yt_cmd + [
         "--extractor-args", "youtube:player_client=android,web",
         "-f", fmt,
