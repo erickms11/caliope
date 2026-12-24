@@ -963,8 +963,15 @@ document.addEventListener('DOMContentLoaded', () => {
       emptyState.innerHTML = `
         <div style="font-size: 2.6rem; margin-bottom: 10px;">🔍</div>
         <h3 style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 6px;">Nenhuma música encontrada</h3>
-        <p style="font-size: 0.9rem;">Não encontramos músicas${catLabel ? ` em <strong>${catLabel.trim()}</strong>` : ''}${filter ? ` para a busca "<strong>${filter}</strong>"` : ''}.</p>
+        <p style="font-size: 0.9rem; margin-bottom: 14px;">Não encontramos músicas${catLabel ? ` em <strong>${catLabel.trim()}</strong>` : ''}${filter ? ` para a busca "<strong>${filter}</strong>"` : ''}.</p>
+        ${(filter && !isStaticHosting) ? `<button type="button" class="btn btn-primary" id="btn-empty-yt-search">🔍 Buscar "${currentQuery.trim()}" no YouTube Karaokê</button>` : ''}
       `;
+      const btnEmptyYt = emptyState.querySelector('#btn-empty-yt-search');
+      if (btnEmptyYt) {
+        btnEmptyYt.addEventListener('click', () => {
+          openYouTubeSearchModal(currentQuery.trim());
+        });
+      }
       fragment.appendChild(emptyState);
     }
 
@@ -1714,11 +1721,22 @@ document.addEventListener('DOMContentLoaded', () => {
     importModal.classList.remove('active');
   });
 
-  importForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const url = ytUrlInput.value.trim();
-    if (!url) return;
+  const ytSearchResults = document.getElementById('yt-search-results');
 
+  function openYouTubeSearchModal(initialQuery = '') {
+    if (isStaticHosting) {
+      alert("🔒 Modo Catálogo Oficial Online\n\nConecte o servidor Python/Mi Box para buscar e importar novos vídeos.");
+      return;
+    }
+    importModal.classList.add('active');
+    if (initialQuery && ytUrlInput) {
+      ytUrlInput.value = initialQuery;
+      performYouTubeSearch(initialQuery);
+    }
+  }
+
+  async function startYouTubeImportUrl(url) {
+    if (ytSearchResults) ytSearchResults.style.display = 'none';
     btnStartImport.disabled = true;
     btnStartImport.textContent = 'Processando...';
     importProgressWrap.style.display = 'flex';
@@ -1746,6 +1764,77 @@ document.addEventListener('DOMContentLoaded', () => {
       importStatusText.textContent = `❌ Erro: ${err.message}`;
       btnStartImport.disabled = false;
       btnStartImport.textContent = 'Tentar Novamente';
+    }
+  }
+
+  async function performYouTubeSearch(query) {
+    if (!ytSearchResults) return;
+    ytSearchResults.style.display = 'flex';
+    ytSearchResults.innerHTML = '<div style="text-align:center; padding: 16px; color: var(--text-muted); font-size: 0.88rem;">🔎 Buscando os karaokês mais vistos no YouTube...</div>';
+    btnStartImport.disabled = true;
+    btnStartImport.textContent = 'Buscando...';
+
+    try {
+      const res = await fetch(apiUrl(`/api/youtube-search?q=${encodeURIComponent(query)}`));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+
+      const results = data.results || [];
+      if (results.length === 0) {
+        ytSearchResults.innerHTML = '<div style="text-align:center; padding: 16px; color: var(--text-muted); font-size: 0.86rem;">Nenhum vídeo de karaokê encontrado. Tente outro nome ou cole o link direto.</div>';
+        btnStartImport.disabled = false;
+        btnStartImport.textContent = '🔍 Buscar / Baixar';
+        return;
+      }
+
+      ytSearchResults.innerHTML = `
+        <div class="yt-search-header-bar">
+          <span>Ordenado por visualizações (com <strong>karaoke</strong>)</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-pick-top-yt">⚡ Pegar o Mais Visto</button>
+        </div>
+      `;
+
+      const btnPickTop = ytSearchResults.querySelector('#btn-pick-top-yt');
+      if (btnPickTop) {
+        btnPickTop.addEventListener('click', () => startYouTubeImportUrl(results[0].url));
+      }
+
+      results.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = `yt-search-item${idx === 0 ? ' top-hit' : ''}`;
+        row.innerHTML = `
+          <img class="yt-search-thumb" src="${item.thumbnail}" alt="${item.title}" loading="lazy">
+          <div class="yt-search-info">
+            <div class="yt-search-title" title="${item.title}">${item.title}</div>
+            <div class="yt-search-meta">
+              ${idx === 0 ? '<span class="yt-top-badge">🏆 #1 Mais Visto</span>' : ''}
+              <span>⏱️ ${item.durationText}</span>
+              ${item.viewsText ? `<span>👁️ ${item.viewsText}</span>` : ''}
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm">🎤 Baixar</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => startYouTubeImportUrl(item.url));
+        ytSearchResults.appendChild(row);
+      });
+    } catch (err) {
+      ytSearchResults.innerHTML = `<div style="text-align:center; padding: 14px; color: #fda4af; font-size: 0.85rem;">❌ ${err.message}</div>`;
+    } finally {
+      btnStartImport.disabled = false;
+      btnStartImport.textContent = '🔍 Buscar / Baixar';
+    }
+  }
+
+  importForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inputVal = ytUrlInput.value.trim();
+    if (!inputVal) return;
+
+    const isYtUrl = /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\//i.test(inputVal);
+    if (isYtUrl) {
+      startYouTubeImportUrl(inputVal);
+    } else {
+      performYouTubeSearch(inputVal);
     }
   });
 

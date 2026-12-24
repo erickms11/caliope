@@ -244,6 +244,140 @@ def process_youtube_song(youtube_url, progress_callback=None, ephemeral=False):
     report("done", 100, f"🎉 {title} pronta para cantar no Videokê!")
     return song_data
 
+
+def _parse_view_count(text):
+    """Converte strings como '2,3 mi de visualizações', '845 mil', '1.2M', '12.345' para inteiro."""
+    if not text:
+        return 0
+    s = text.lower().strip()
+    m = re.search(r'([\d.,]+)\s*(bi|b|mi|m|mil|k)?', s)
+    if not m:
+        return 0
+    num_str = m.group(1)
+    unit = m.group(2) or ''
+    if unit in ('bi', 'b', 'mi', 'm'):
+        num_str = num_str.replace('.', '').replace(',', '.')
+        try:
+            mult = 1_000_000_000 if unit in ('bi', 'b') else 1_000_000
+            return int(float(num_str) * mult)
+        except ValueError:
+            return 0
+    elif unit in ('mil', 'k'):
+        num_str = num_str.replace('.', '').replace(',', '.')
+        try:
+            return int(float(num_str) * 1_000)
+        except ValueError:
+            return 0
+    else:
+        digits = re.sub(r'[^\d]', '', num_str)
+        return int(digits) if digits else 0
+
+
+def _parse_duration_seconds(text):
+    """Converte '3:45' ou '1:02:10' para segundos."""
+    if not text or ':' not in text:
+        return 0
+    parts = [p for p in text.strip().split(':') if p.isdigit()]
+    if not parts:
+        return 0
+    total = 0
+    for p in parts:
+        total = total * 60 + int(p)
+    return total
+
+
+def _iter_video_renderers(node):
+    """Percorre recursivamente o JSON do InnerTube coletando videoRenderer."""
+    if isinstance(node, dict):
+        if 'videoRenderer' in node and isinstance(node['videoRenderer'], dict):
+            yield node['videoRenderer']
+        for v in node.values():
+            yield from _iter_video_renderers(v)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_video_renderers(item)
+
+
+def search_youtube_karaoke(query, limit=8):
+    """
+    Busca vídeos de karaokê no YouTube via InnerTube (sem API key),
+    garante 'karaoke' na consulta e ordena por visualizações.
+    """
+    q = (query or '').strip()
+    if not q:
+        return []
+
+    if not re.search(r'\bkaraok[eê]\b', q, flags=re.IGNORECASE):
+        q = f"{q} karaoke"
+
+    payload = {
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": "2.20241120.01.00",
+                "hl": "pt",
+                "gl": "BR"
+            }
+        },
+        "query": q
+    }
+    req = urllib.request.Request(
+        "https://www.youtube.com/youtubei/v1/search",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    seen_ids = set()
+    results = []
+
+    for vr in _iter_video_renderers(data):
+        vid = vr.get('videoId')
+        if not vid or vid in seen_ids:
+            continue
+        seen_ids.add(vid)
+
+        title_runs = vr.get('title', {}).get('runs', [])
+        title = ''.join(r.get('text', '') for r in title_runs).strip()
+        if not title:
+            continue
+
+        length_text = vr.get('lengthText', {}).get('simpleText', '')
+        dur_sec = _parse_duration_seconds(length_text)
+        # Ignora lives (sem duração) ou vídeos maiores que 15 minutos
+        if dur_sec <= 0 or dur_sec > 900:
+            continue
+
+        view_text = vr.get('viewCountText', {}).get('simpleText', '') or vr.get('shortViewCountText', {}).get('simpleText', '')
+        views = _parse_view_count(view_text)
+
+        owner_runs = vr.get('ownerText', {}).get('runs', [])
+        channel = owner_runs[0].get('text', '') if owner_runs else ''
+
+        thumbs = vr.get('thumbnail', {}).get('thumbnails', [])
+        thumb = thumbs[-1].get('url', '') if thumbs else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+
+        has_karaoke = bool(re.search(r'karaok[eê]|playback|instrumental|letra', title, flags=re.IGNORECASE))
+
+        results.append({
+            "videoId": vid,
+            "url": f"https://www.youtube.com/watch?v={vid}",
+            "title": title,
+            "channel": channel,
+            "durationText": length_text,
+            "duration": dur_sec,
+            "views": views,
+            "viewsText": view_text or "",
+            "thumbnail": thumb,
+            "hasKaraokeTag": has_karaoke
+        })
+
+    # Ordena priorizando vídeos que realmente têm karaokê/playback no título e maior nº de visualizações
+    results.sort(key=lambda r: (1 if r['hasKaraokeTag'] else 0, r['views']), reverse=True)
+    return results[:limit]
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         process_youtube_song(sys.argv[1])

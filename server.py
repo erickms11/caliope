@@ -446,6 +446,25 @@ class CaliopeServerHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(job)
             return
 
+        # 3b. API: Buscar Vídeos de Karaokê no YouTube (ordenados por visualizações)
+        if parsed.path == '/api/youtube-search':
+            qs = parse_qs(parsed.query)
+            query = (qs.get('q', [''])[0] or '').strip()
+            if not query or len(query) > 120:
+                self.send_json_response({"error": "Termo de busca inválido"}, status=400)
+                return
+
+            try:
+                import importlib
+                import processor
+                importlib.reload(processor)
+                results = processor.search_youtube_karaoke(query, limit=8)
+                self.send_json_response({"query": query, "results": results})
+            except Exception as e:
+                print(f"Erro buscando no YouTube ({query}): {e}")
+                self.send_json_response({"error": f"Falha na busca: {e}"}, status=500)
+            return
+
         # 4. Servir arquivos de áudio e estáticos normais
         super().do_GET()
 
