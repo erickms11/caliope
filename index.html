@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Caliope • O Jogo de Videokê Oficial</title>
-  <link rel="stylesheet" href="style.css?v=66">
-  <link rel="preload" href="songs.js?v=66" as="script">
+  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="preload" href="songs.js?v=67" as="script">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -222,65 +222,67 @@
 
       <!-- Palco Imersivo de 540px -->
       <section class="stage-section">
-        <div class="canvas-wrapper">
-          <video id="stage-video" class="stage-video" playsinline preload="none" crossorigin="anonymous"></video>
-          <div class="stage-video-dimmer" id="stage-video-dimmer"></div>
-          <canvas id="game-canvas" width="1160" height="540"></canvas>
-          <div class="hit-floating-text" id="floating-hit">NO RITMO!</div>
+        <div class="stage-main-row">
+          <div class="canvas-wrapper">
+            <video id="stage-video" class="stage-video" playsinline preload="none" crossorigin="anonymous"></video>
+            <div class="stage-video-dimmer" id="stage-video-dimmer"></div>
+            <canvas id="game-canvas" width="1160" height="540"></canvas>
+            <div class="hit-floating-text" id="floating-hit">NO RITMO!</div>
 
-          <!-- Canvas de Confetes e Partículas Comemorativas (5k, 10k...) -->
-          <canvas id="confetti-canvas" class="confetti-canvas" width="1160" height="540"></canvas>
+            <!-- Canvas de Confetes e Partículas Comemorativas (5k, 10k...) -->
+            <canvas id="confetti-canvas" class="confetti-canvas" width="1160" height="540"></canvas>
 
-          <!-- QR Code da Sala + Fila na TV (para convidados pedirem músicas pelo celular) -->
-          <div class="stage-qr-dock" id="stage-qr-dock">
+            <!-- Toast ao vivo quando alguém envia música na fila -->
+            <div class="stage-queue-toast" id="stage-queue-toast"></div>
+
+            <!-- Banner de Celebração de Marco de Pontuação -->
+            <div class="milestone-banner" id="milestone-banner">
+              <div class="milestone-glow"></div>
+              <div class="milestone-inner">
+                <span class="milestone-badge" id="milestone-badge">🌟 SHOW AO VIVO!</span>
+                <div class="milestone-score" id="milestone-score">5.000 PONTOS!</div>
+                <p class="milestone-subtitle" id="milestone-subtitle">Espetacular! A plateia está vibrando!</p>
+              </div>
+            </div>
+
+            <!-- Contagem Regressiva de 5 Segundos (Get Ready!) -->
+            <div class="countdown-overlay" id="countdown-overlay" style="display: none;">
+              <div class="countdown-box">
+                <div class="countdown-badge">🎤 PREPARE SEU MICROFONE</div>
+                <h2 class="countdown-title" id="countdown-song-title">Nome da Música</h2>
+                <div class="countdown-details" id="countdown-details">🎹 Tom: A Maior • Dificuldade: Médio</div>
+                <div class="countdown-circle">
+                  <span class="countdown-number" id="countdown-number">5</span>
+                </div>
+                <p class="countdown-tip" id="countdown-tip">Respire fundo, o videokê vai começar!</p>
+                <button class="btn btn-secondary btn-sm" id="btn-skip-countdown">Pular Espera ⏩</button>
+              </div>
+            </div>
+            
+            <!-- Overlay de Pausa -->
+            <div class="stage-overlay" id="stage-overlay">
+              <div class="overlay-content">
+                <h2 id="overlay-title">Pronto para Cantar?</h2>
+                <p id="overlay-desc">Segure o microfone e cante acompanhando a letra na tela!</p>
+                <button id="btn-play-song" class="btn btn-primary btn-large">
+                  ▶ Começar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Painel lateral direito do QR Code + Fila (fora do vídeo, sem sobrepor!) -->
+          <aside class="stage-qr-dock" id="stage-qr-dock">
             <button type="button" class="stage-qr-toggle" id="btn-toggle-stage-qr" title="Ocultar/Mostrar QR Code da Fila">📱</button>
             <div class="stage-qr-content" id="stage-qr-content">
+              <span class="stage-qr-title">📲 Pedir Música</span>
               <div class="stage-qr-box" id="stage-qr-code"></div>
               <div class="stage-qr-meta">
-                <span class="stage-qr-title">📲 Pedir Música</span>
                 <span class="stage-qr-room" id="stage-room-code">SALA ----</span>
                 <span class="stage-queue-pill" id="stage-queue-pill">Fila vazia</span>
               </div>
             </div>
-          </div>
-
-          <!-- Toast ao vivo quando alguém envia música na fila -->
-          <div class="stage-queue-toast" id="stage-queue-toast"></div>
-
-          <!-- Banner de Celebração de Marco de Pontuação -->
-          <div class="milestone-banner" id="milestone-banner">
-            <div class="milestone-glow"></div>
-            <div class="milestone-inner">
-              <span class="milestone-badge" id="milestone-badge">🌟 SHOW AO VIVO!</span>
-              <div class="milestone-score" id="milestone-score">5.000 PONTOS!</div>
-              <p class="milestone-subtitle" id="milestone-subtitle">Espetacular! A plateia está vibrando!</p>
-            </div>
-          </div>
-
-          <!-- Contagem Regressiva de 5 Segundos (Get Ready!) -->
-          <div class="countdown-overlay" id="countdown-overlay" style="display: none;">
-            <div class="countdown-box">
-              <div class="countdown-badge">🎤 PREPARE SEU MICROFONE</div>
-              <h2 class="countdown-title" id="countdown-song-title">Nome da Música</h2>
-              <div class="countdown-details" id="countdown-details">🎹 Tom: A Maior • Dificuldade: Médio</div>
-              <div class="countdown-circle">
-                <span class="countdown-number" id="countdown-number">5</span>
-              </div>
-              <p class="countdown-tip" id="countdown-tip">Respire fundo, o videokê vai começar!</p>
-              <button class="btn btn-secondary btn-sm" id="btn-skip-countdown">Pular Espera ⏩</button>
-            </div>
-          </div>
-          
-          <!-- Overlay de Pausa -->
-          <div class="stage-overlay" id="stage-overlay">
-            <div class="overlay-content">
-              <h2 id="overlay-title">Pronto para Cantar?</h2>
-              <p id="overlay-desc">Segure o microfone e cante acompanhando a letra na tela!</p>
-              <button id="btn-play-song" class="btn btn-primary btn-large">
-                ▶ Começar
-              </button>
-            </div>
-          </div>
+          </aside>
         </div>
 
         <!-- Barra de Progresso Compacta do Palco -->
@@ -625,12 +627,12 @@
   </div>
 
   <!-- Módulos Core do Videokê (Carregamento Prioritário Instantâneo) -->
-  <script src="pitch.js?v=66"></script>
-  <script src="calibrator.js?v=66"></script>
-  <script src="songs.js?v=66"></script>
-  <script src="sequencer.js?v=66"></script>
-  <script src="game_engine.js?v=66"></script>
-  <script src="app.js?v=66"></script>
+  <script src="pitch.js?v=67"></script>
+  <script src="calibrator.js?v=67"></script>
+  <script src="songs.js?v=67"></script>
+  <script src="sequencer.js?v=67"></script>
+  <script src="game_engine.js?v=67"></script>
+  <script src="app.js?v=67"></script>
 
   <!-- Bibliotecas WebRTC PeerJS e QRCode (Microfone Remoto - Assíncronas) -->
   <script src="vendor/peerjs.min.js" defer></script>

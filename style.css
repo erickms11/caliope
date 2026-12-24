@@ -3849,32 +3849,64 @@ input[type="range"] {
   color: #f8fafc;
 }
 
-.stage-qr-dock {
-  position: absolute;
-  bottom: 14px;
-  left: 14px;
-  z-index: 25;
+.stage-main-row {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+}
+
+.stage-main-row .canvas-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-qr-dock {
+  width: 166px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--liquid-glass-border);
+  border-top: 1px solid var(--liquid-glass-border-specular);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  position: relative;
+  transition: width 0.25s ease, padding 0.25s ease;
+}
+
+.stage-qr-dock.collapsed {
+  width: 48px;
+  padding: 10px 6px;
 }
 
 .stage-qr-toggle {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-top: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(8, 12, 22, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(8, 12, 22, 0.65);
   color: #fff;
-  font-size: 1rem;
+  font-size: 0.9rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.stage-qr-dock.collapsed .stage-qr-toggle {
+  position: static;
 }
 
 .stage-qr-toggle:hover {
@@ -3884,17 +3916,11 @@ input[type="range"] {
 
 .stage-qr-content {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: rgba(8, 12, 22, 0.76);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-top: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  width: 100%;
 }
 
 .stage-qr-dock.collapsed .stage-qr-content {
@@ -3902,15 +3928,16 @@ input[type="range"] {
 }
 
 .stage-qr-box {
-  width: 68px;
-  height: 68px;
+  width: 120px;
+  height: 120px;
   background: #ffffff;
-  border-radius: 8px;
-  padding: 4px;
+  border-radius: 10px;
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 .stage-qr-box img,
@@ -3923,28 +3950,34 @@ input[type="range"] {
 .stage-qr-meta {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-width: 170px;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
 }
 
 .stage-qr-title {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: #f8fafc;
 }
 
 .stage-qr-room {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
   color: #38bdf8;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
 }
 
 .stage-queue-pill {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 3px 10px;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3976,17 +4009,39 @@ input[type="range"] {
   transform: translateY(0);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
+  .stage-main-row {
+    flex-direction: column;
+    gap: 10px;
+  }
   .stage-qr-dock {
-    bottom: 8px;
-    left: 8px;
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 8px 12px;
+  }
+  .stage-qr-dock.collapsed {
+    width: auto;
+    align-self: flex-end;
+  }
+  .stage-qr-content {
+    flex-direction: row;
+    text-align: left;
+    justify-content: flex-end;
+    width: auto;
   }
   .stage-qr-box {
-    width: 50px;
-    height: 50px;
+    width: 56px;
+    height: 56px;
+    padding: 4px;
   }
   .stage-qr-meta {
-    max-width: 120px;
+    align-items: flex-start;
+    width: auto;
+  }
+  .stage-qr-toggle {
+    position: static;
+    order: 2;
   }
 }
 
